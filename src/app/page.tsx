@@ -1,91 +1,95 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useMemo } from 'react';
+import { useAdvocates } from '../hooks/useAdvocates';
+import { SearchFilters } from '../components/SearchFilters';
+import { AdvocateCard } from '../components/AdvocateCard';
+import { LoadingState, ErrorState, EmptyState } from '../components/LoadingState';
 
 export default function Home() {
-  const [advocates, setAdvocates] = useState([]);
-  const [filteredAdvocates, setFilteredAdvocates] = useState([]);
+  const {
+    advocates,
+    filteredAdvocates,
+    loading,
+    error,
+    searchFilters,
+    sortOption,
+    updateSearchFilters,
+    updateSortOption,
+    refetch
+  } = useAdvocates();
 
-  useEffect(() => {
-    console.log("fetching advocates...");
-    fetch("/api/advocates").then((response) => {
-      response.json().then((jsonResponse) => {
-        setAdvocates(jsonResponse.data);
-        setFilteredAdvocates(jsonResponse.data);
-      });
-    });
-  }, []);
+  // Extract unique values for filter dropdowns
+  const filterOptions = useMemo(() => {
+    const cities = Array.from(new Set(advocates.map(a => a.city))).sort();
+    const degrees = Array.from(new Set(advocates.map(a => a.degree))).sort();
+    const specialties = Array.from(
+      new Set(advocates.flatMap(a => a.specialties))
+    ).sort();
 
-  const onChange = (e) => {
-    const searchTerm = e.target.value;
+    return { cities, degrees, specialties };
+  }, [advocates]);
 
-    document.getElementById("search-term").innerHTML = searchTerm;
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gray-50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="text-center mb-8">
+            <h1 className="text-4xl font-bold text-gray-900 mb-2">Solace Advocates</h1>
+            <p className="text-xl text-gray-600">Find the right mental health advocate for you</p>
+          </div>
+          <LoadingState />
+        </div>
+      </div>
+    );
+  }
 
-    console.log("filtering advocates...");
-    const filteredAdvocates = advocates.filter((advocate) => {
-      return (
-        advocate.firstName.includes(searchTerm) ||
-        advocate.lastName.includes(searchTerm) ||
-        advocate.city.includes(searchTerm) ||
-        advocate.degree.includes(searchTerm) ||
-        advocate.specialties.includes(searchTerm) ||
-        advocate.yearsOfExperience.includes(searchTerm)
-      );
-    });
-
-    setFilteredAdvocates(filteredAdvocates);
-  };
-
-  const onClick = () => {
-    console.log(advocates);
-    setFilteredAdvocates(advocates);
-  };
+  if (error) {
+    return (
+      <div className="min-h-screen bg-gray-50">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+          <div className="text-center mb-8">
+            <h1 className="text-4xl font-bold text-gray-900 mb-2">Solace Advocates</h1>
+            <p className="text-xl text-gray-600">Find the right mental health advocate for you</p>
+          </div>
+          <ErrorState error={error} onRetry={refetch} />
+        </div>
+      </div>
+    );
+  }
 
   return (
-    <main style={{ margin: "24px" }}>
-      <h1>Solace Advocates</h1>
-      <br />
-      <br />
-      <div>
-        <p>Search</p>
-        <p>
-          Searching for: <span id="search-term"></span>
-        </p>
-        <input style={{ border: "1px solid black" }} onChange={onChange} />
-        <button onClick={onClick}>Reset Search</button>
+    <div className="min-h-screen bg-gray-50">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        {/* Header */}
+        <div className="text-center mb-8">
+          <h1 className="text-4xl font-bold text-gray-900 mb-2">Solace Advocates</h1>
+          <p className="text-xl text-gray-600">Find the right mental health advocate for you</p>
+        </div>
+
+        {/* Search and Filters */}
+        <SearchFilters
+          filters={searchFilters}
+          sortOption={sortOption}
+          onFiltersChange={updateSearchFilters}
+          onSortChange={updateSortOption}
+          availableCities={filterOptions.cities}
+          availableDegrees={filterOptions.degrees}
+          availableSpecialties={filterOptions.specialties}
+          resultCount={filteredAdvocates.length}
+        />
+
+        {/* Results */}
+        {filteredAdvocates.length === 0 ? (
+          <EmptyState />
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {filteredAdvocates.map((advocate, index) => (
+              <AdvocateCard key={advocate.id || index} advocate={advocate} />
+            ))}
+          </div>
+        )}
       </div>
-      <br />
-      <br />
-      <table>
-        <thead>
-          <th>First Name</th>
-          <th>Last Name</th>
-          <th>City</th>
-          <th>Degree</th>
-          <th>Specialties</th>
-          <th>Years of Experience</th>
-          <th>Phone Number</th>
-        </thead>
-        <tbody>
-          {filteredAdvocates.map((advocate) => {
-            return (
-              <tr>
-                <td>{advocate.firstName}</td>
-                <td>{advocate.lastName}</td>
-                <td>{advocate.city}</td>
-                <td>{advocate.degree}</td>
-                <td>
-                  {advocate.specialties.map((s) => (
-                    <div>{s}</div>
-                  ))}
-                </td>
-                <td>{advocate.yearsOfExperience}</td>
-                <td>{advocate.phoneNumber}</td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </main>
+    </div>
   );
 }
